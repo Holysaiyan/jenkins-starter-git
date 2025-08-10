@@ -1,33 +1,38 @@
 pipeline {
   agent any
   options { timestamps() }
-  triggers { pollSCM('* * * * *') } // Poll every minute (use webhooks later)
+  environment {
+    VENV = ".venv"
+    // put the venv's bin first so "python" and "pytest" resolve to the venv
+    PATH = "${env.WORKSPACE}/${VENV}/bin:${env.PATH}"
+  }
   stages {
-    stage('Checkout') {
-      steps { checkout scm }
-    }
-    stage('Setup') {
+    stage('Checkout'){ steps { checkout scm } }
+
+    stage('Install'){
       steps {
-        sh 'python3 --version || true'
-        sh 'pip3 --version || true'
+        sh '''
+          python3 -m venv "$VENV"
+          python -m pip install --upgrade pip
+          # requirements already has pytest, but we add it explicitly too
+          python -m pip install -r app/requirements.txt pytest
+        '''
       }
     }
-    stage('Install') {
-      steps { sh 'python3 -m pip install -r app/requirements.txt || true' }
-    }
-    stage('Test'){
-  steps {
-    sh '''
-      mkdir -p reports
-      python3 -m pytest -q --junitxml=reports/junit.xml
-    '''
-  }
-  post {
-    always { junit 'reports/junit.xml' }
-  }
-}
 
-    stage('Package') {
+    stage('Test'){
+      steps {
+        sh '''
+          mkdir -p reports
+          pytest -q --junitxml=reports/junit.xml
+        '''
+      }
+      post {
+        always { junit 'reports/junit.xml' }
+      }
+    }
+
+    stage('Package'){
       steps {
         sh 'mkdir -p dist && echo $(date) > dist/build-info.txt'
         archiveArtifacts artifacts: 'dist/**', fingerprint: true
