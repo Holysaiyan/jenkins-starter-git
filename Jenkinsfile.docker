@@ -1,0 +1,26 @@
+pipeline {
+  agent {
+    docker { image 'python:3.11-slim' }
+  }
+  options { timestamps() }
+  stages {
+    stage('Checkout') {
+      steps { checkout scm }
+    }
+    stage('Install') {
+      steps { sh 'python -m pip install -r app/requirements.txt' }
+    }
+    stage('Test') {
+      steps { sh 'pytest -q --junitxml=reports/junit.xml' }
+      post {
+        always { junit 'reports/junit.xml' }
+      }
+    }
+    stage('Package') {
+      steps {
+        sh 'mkdir -p dist && echo $(date) > dist/build-info.txt'
+        archiveArtifacts artifacts: 'dist/**', fingerprint: true
+      }
+    }
+  }
+}
