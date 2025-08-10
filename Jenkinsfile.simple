@@ -15,16 +15,18 @@ pipeline {
     stage('Install') {
       steps { sh 'python3 -m pip install -r app/requirements.txt || true' }
     }
-    stage('Test') {
-      steps {
-        sh 'python3 -m pytest -q --junitxml=reports/junit.xml || true'
-      }
-      post {
-        always {
-          junit 'reports/junit.xml'
-        }
-      }
-    }
+    stage('Test'){
+  steps {
+    sh '''
+      mkdir -p reports
+      python3 -m pytest -q --junitxml=reports/junit.xml
+    '''
+  }
+  post {
+    always { junit 'reports/junit.xml' }
+  }
+}
+
     stage('Package') {
       steps {
         sh 'mkdir -p dist && echo $(date) > dist/build-info.txt'
